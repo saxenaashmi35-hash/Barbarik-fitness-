@@ -1,25 +1,77 @@
-// =============================================
-// BARBARIK FITNESS - FRONTEND JAVASCRIPT
-// =============================================
-
-const $ = (id) => document.getElementById(id);
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 let members = [];
 let payments = [];
 let dashboardData = {};
+let toastTimer;
 
+// ------------------------------
+// BASIC HELPER FUNCTIONS
+// ------------------------------
 
-// ---------------------------------------------
+function money(value) {
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0
+    }).format(Number(value || 0));
+}
+
+function safe(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+function prettyDate(value) {
+    if (!value) return "—";
+
+    return new Date(value + "T00:00:00").toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+}
+
+function showToast(message, type = "success") {
+    const toast = $("#toast");
+
+    toast.textContent = message;
+    toast.classList.remove("error");
+    if (type === "error") {
+        toast.classList.add("error");
+    }
+    toast.classList.add("show");
+
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 3000);
+}
+
+// ------------------------------
 // API CONNECTION
-// ---------------------------------------------
+// ------------------------------
 
 async function api(url, options = {}) {
     const response = await fetch(url, {
+        ...options,
         headers: {
-            "Content-Type": "application/json"
-        },
-        ...options
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
     });
+
+    if (response.status === 401) {
+        window.location.href = "/login";
+        throw new Error("Your session has expired.");
+    }
 
     const result = await response.json().catch(() => ({}));
 
@@ -30,271 +82,161 @@ async function api(url, options = {}) {
     return result;
 }
 
+// ------------------------------
+// PAGE NAVIGATION
+// ------------------------------
 
-// ---------------------------------------------
-// HELPERS
-// ---------------------------------------------
-
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (character) => {
-        const entities = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return entities[character];
-    });
-}
-
-
-function formatCurrency(amount) {
-    return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 2
-    }).format(Number(amount) || 0);
-}
-
-
-function formatDate(value) {
-    if (!value) return "—";
-
-    const parts = value.split("-");
-
-    if (parts.length !== 3) return value;
-
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-
-function todayISO() {
-    const today = new Date();
-    const offset = today.getTimezoneOffset();
-
-    return new Date(today.getTime() - offset * 60000)
-        .toISOString()
-        .slice(0, 10);
-}
-
-
-function showToast(message, isError = false) {
-    const toast = $("toast");
-
-    toast.textContent = message;
-    toast.classList.toggle("error", isError);
-    toast.classList.add("show");
-
-    clearTimeout(showToast.timer);
-
-    showToast.timer = setTimeout(() => {
-        toast.classList.remove("show");
-    }, 3000);
-}
-
-
-function getMemberStart(member) {
-    return member.start_date || member.start || "";
-}
-
-
-function getMemberExpiry(member) {
-    return member.expiry_date || member.expiry || "";
-}
-
-
-// ---------------------------------------------
-// NAVIGATION
-// ---------------------------------------------
-
-function showPage(pageName) {
-    document.querySelectorAll(".page").forEach((page) => {
-        page.classList.remove("active");
+function navigate(page) {
+    $$(".page-section").forEach(section => {
+        section.classList.remove("active");
     });
 
-    document.querySelectorAll(".nav-link").forEach((button) => {
-        button.classList.remove("active");
+    const selectedPage = $("#" + page + "Page");
+
+    if (!selectedPage) return;
+
+    selectedPage.classList.add("active");
+
+    $$(".nav-link").forEach(button => {
+        button.classList.toggle(
+            "active",
+            button.dataset.page === page
+        );
     });
 
-    const page = $(`${pageName}Page`);
-
-    if (!page) return;
-
-    page.classList.add("active");
-
-    const navButton = document.querySelector(
-        `.nav-link[data-page="${pageName}"]`
-    );
-
-    if (navButton) {
-        navButton.classList.add("active");
-    }
-
-    const headings = {
+    const titles = {
         dashboard: "Dashboard",
         members: "Members",
         payments: "Payments",
         automation: "Automation"
     };
 
-    $("pageHeading").textContent = headings[pageName] || "Dashboard";
+    $("#pageTitle").textContent = titles[page] || "Dashboard";
 
-    if (pageName === "payments") {
-        renderPayments();
-        renderPendingMembers();
+    if (page === "automation") {
+        fillReminderSelect();
     }
 }
 
+// ------------------------------
+// STATUS AND PAYMENT CLASSES
+// ------------------------------
 
-document.querySelectorAll(".nav-link").forEach((button) => {
-    button.addEventListener("click", () => {
-        showPage(button.dataset.page);
-    });
-});
+function statusClass(status) {
+    if (status === "Active") return "active-badge";
+    if (status === "Expiring") return "expiring-badge";
 
+    return "expired-badge";
+}
 
-document.querySelectorAll("[data-goto]").forEach((button) => {
-    button.addEventListener("click", () => {
-        showPage(button.dataset.goto);
-    });
-});
+function paymentClass(status) {
+    return status === "Paid"
+        ? "paid-badge"
+        : "pending-badge";
+}
 
-
-// ---------------------------------------------
-// LOAD ALL DATA FROM PYTHON
-// ---------------------------------------------
+// ------------------------------
+// LOAD DATA FROM PYTHON
+// ------------------------------
 
 async function loadData() {
     try {
-        const [memberData, paymentData, summaryData] = await Promise.all([
+        const [dashboard, memberList, paymentList] = await Promise.all([
+            api("/api/dashboard"),
             api("/api/members"),
-            api("/api/payments"),
-            api("/api/dashboard")
+            api("/api/payments")
         ]);
 
-        members = memberData;
-        payments = paymentData;
-        dashboardData = summaryData;
+        dashboardData = dashboard;
+        members = memberList;
+        payments = paymentList;
 
-        renderDashboard();
-        renderMembers();
-        renderPayments();
-        renderPendingMembers();
-        updateReminderPreview();
+        renderAll();
 
     } catch (error) {
-        showToast(error.message, true);
+        showToast(error.message, "error");
     }
 }
 
+function renderAll() {
+    renderDashboard();
+    renderMembers();
+    renderPayments();
+    fillReminderSelect();
+}
 
-// ---------------------------------------------
+// ------------------------------
 // DASHBOARD
-// ---------------------------------------------
+// ------------------------------
 
 function renderDashboard() {
-    const total = Number(dashboardData.total_members || 0);
-    const active = Number(dashboardData.active_members || 0);
-    const expiring = Number(dashboardData.expiring_members || 0);
-    const expired = Number(dashboardData.expired_members || 0);
+    const data = dashboardData;
 
-    $("totalMembers").textContent = total;
-    $("activeMembers").textContent = active;
-    $("expiringMembers").textContent = expiring;
-    $("totalRevenue").textContent = formatCurrency(
-        dashboardData.revenue
-    );
+    $("#totalMembers").textContent = data.total_members || 0;
+    $("#activeMembers").textContent = data.active_members || 0;
+    $("#expiringMembers").textContent = data.expiring_members || 0;
+    $("#expiredMembers").textContent = data.expired_members || 0;
+    $("#pendingPayments").textContent = data.pending_payments || 0;
 
-    $("activeOverview").textContent = active;
-    $("expiringOverview").textContent = expiring;
-    $("expiredOverview").textContent = expired;
+    $("#totalRevenue").textContent = money(data.revenue);
 
-    const divisor = total || 1;
+    $("#snapshotActive").textContent = data.active_members || 0;
+    $("#snapshotExpiring").textContent = data.expiring_members || 0;
+    $("#snapshotExpired").textContent = data.expired_members || 0;
 
-    $("activeBar").style.width = `${active / divisor * 100}%`;
-    $("expiringBar").style.width = `${expiring / divisor * 100}%`;
-    $("expiredBar").style.width = `${expired / divisor * 100}%`;
+    const recentBody = $("#recentMembers");
+    if (recentBody) {
+        const recent = members.slice(0, 5);
 
-    $("membersTotal").textContent = total;
-    $("membersActive").textContent = active;
-    $("membersExpired").textContent = expired;
-
-    $("paymentRevenue").textContent = formatCurrency(
-        dashboardData.revenue
-    );
-
-    $("transactionCount").textContent =
-        dashboardData.transactions || 0;
-
-    // This is the main pending-fees count.
-    $("pendingCount").textContent =
-        dashboardData.pending_payments || 0;
-
-    renderRecentMembers();
-}
-
-
-// ---------------------------------------------
-// RECENT MEMBERS
-// ---------------------------------------------
-
-function renderRecentMembers() {
-    const recent = members.slice(0, 5);
-
-    if (recent.length === 0) {
-        $("recentMembers").innerHTML = `
-            <tr>
-                <td colspan="5" class="empty-state">
-                    No members added yet.
-                </td>
-            </tr>
-        `;
-        return;
+        recentBody.innerHTML = recent.length
+            ? recent.map(member => `
+                <tr>
+                    <td>
+                        <div class="table-profile-cell">
+                            <div class="table-avatar">${safe(member.name.charAt(0).toUpperCase())}</div>
+                            <div>
+                                <strong>${safe(member.name)}</strong>
+                                <span class="muted">${safe(member.phone)}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${safe(member.plan)}</td>
+                    <td>${prettyDate(member.start_date)}</td>
+                    <td>
+                        <span class="badge ${statusClass(member.status)}">
+                            ${safe(member.status)}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge ${paymentClass(member.paid)}">
+                            ${safe(member.paid)}
+                        </span>
+                    </td>
+                </tr>
+            `).join("")
+            : `
+                <tr>
+                    <td colspan="5" class="empty-state">No members added yet.</td>
+                </tr>
+            `;
     }
-
-    $("recentMembers").innerHTML = recent.map((member) => `
-        <tr>
-            <td>
-                <span class="member-name">${escapeHTML(member.name)}</span>
-                <span class="member-sub">BF-${member.id}</span>
-            </td>
-
-            <td>${escapeHTML(member.plan)}</td>
-
-            <td>${formatDate(getMemberStart(member))}</td>
-
-            <td>
-                <span class="status ${escapeHTML(member.status)}">
-                    ${escapeHTML(member.status)}
-                </span>
-            </td>
-
-            <td>
-                <span class="payment-badge ${escapeHTML(member.paid)}">
-                    ${escapeHTML(member.paid)}
-                </span>
-            </td>
-        </tr>
-    `).join("");
 }
 
-
-// ---------------------------------------------
+// ------------------------------
 // MEMBERS TABLE
-// ---------------------------------------------
+// ------------------------------
 
 function renderMembers() {
-    const search = $("memberSearch").value.trim().toLowerCase();
-    const status = $("statusFilter").value;
-    const plan = $("planFilter").value;
+    const query = $("#memberSearch").value.trim().toLowerCase();
+    const status = $("#statusFilter").value;
+    const plan = $("#planFilter").value;
 
-    const filtered = members.filter((member) => {
+    const filtered = members.filter(member => {
         const matchesSearch =
-            String(member.name).toLowerCase().includes(search) ||
-            String(member.phone).toLowerCase().includes(search) ||
-            String(member.id).includes(search);
+            !query ||
+            member.name.toLowerCase().includes(query) ||
+            member.phone.toLowerCase().includes(query) ||
+            String(member.id).includes(query);
 
         const matchesStatus =
             status === "All" || member.status === status;
@@ -305,473 +247,359 @@ function renderMembers() {
         return matchesSearch && matchesStatus && matchesPlan;
     });
 
-    $("memberCountLabel").textContent =
+    $("#memberCountLabel").textContent =
         `${filtered.length} of ${members.length} members`;
 
-    if (filtered.length === 0) {
-        $("membersTable").innerHTML = `
+    $("#membersTable").innerHTML = filtered.length
+        ? filtered.map(member => `
+            <tr>
+                <td>
+                    <div class="table-profile-cell">
+                        <div class="table-avatar">${safe(member.name.charAt(0).toUpperCase())}</div>
+                        <div>
+                            <strong>${safe(member.name)}</strong>
+                            <small class="muted">ID #${member.id}</small>
+                        </div>
+                    </div>
+                </td>
+
+                <td>${safe(member.phone)}</td>
+                <td>${safe(member.plan)}</td>
+                <td>${money(member.amount)}</td>
+                <td>${prettyDate(member.expiry_date)}</td>
+
+                <td>
+                    <span class="badge ${statusClass(member.status)}">
+                        ${safe(member.status)}
+                    </span>
+                </td>
+
+                <td>
+                    <span class="badge ${paymentClass(member.paid)}">
+                        ${safe(member.paid)}
+                    </span>
+                </td>
+
+                <td>
+                    <div class="table-action-group">
+                        <button type="button" class="icon-btn edit-btn" data-edit="${member.id}" aria-label="Edit Member">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button type="button" class="icon-btn delete-btn" data-delete="${member.id}" aria-label="Delete Member">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `).join("")
+        : `
             <tr>
                 <td colspan="8" class="empty-state">
                     No matching members found.
                 </td>
             </tr>
         `;
-        return;
-    }
+}
 
-    $("membersTable").innerHTML = filtered.map((member) => `
-        <tr>
-            <td>
-                <span class="member-name">${escapeHTML(member.name)}</span>
-                <span class="member-sub">BF-${member.id}</span>
-            </td>
+// ------------------------------
+// PAYMENTS PAGE
+// ------------------------------
 
-            <td>${escapeHTML(member.phone)}</td>
+function renderPayments() {
+    const pending = members.filter(member => {
+        return member.paid === "Pending";
+    });
 
-            <td>${escapeHTML(member.plan)}</td>
+    $("#paymentRevenue").textContent = money(dashboardData.revenue);
+    $("#transactionCount").textContent = dashboardData.transactions || 0;
+    $("#pendingCount").textContent = pending.length;
+    $("#pendingListCount").textContent = `${pending.length} pending`;
 
-            <td>${formatCurrency(member.amount)}</td>
+    $("#pendingMembersTable").innerHTML = pending.length
+        ? pending.map(member => `
+            <tr>
+                <td>
+                    <div class="table-profile-cell">
+                        <div class="table-avatar">${safe(member.name.charAt(0).toUpperCase())}</div>
+                        <div>
+                            <strong>${safe(member.name)}</strong>
+                        </div>
+                    </div>
+                </td>
 
-            <td>${formatDate(getMemberExpiry(member))}</td>
+                <td>${safe(member.phone)}</td>
+                <td>${safe(member.plan)}</td>
+                <td>${money(member.amount)}</td>
+                <td>${prettyDate(member.start_date)}</td>
 
-            <td>
-                <span class="status ${escapeHTML(member.status)}">
-                    ${escapeHTML(member.status)}
-                </span>
-            </td>
-
-            <td>
-                <span class="payment-badge ${escapeHTML(member.paid)}">
-                    ${escapeHTML(member.paid)}
-                </span>
-            </td>
-
-            <td>
-                <div class="action-group">
+                <td>
                     <button
-                        class="table-action"
-                        data-action="edit"
-                        data-id="${member.id}">
-                        Edit
+                        type="button"
+                        class="primary-btn table-action-btn"
+                        data-pay="${member.id}"
+                    >
+                        <i class="fa-solid fa-credit-card"></i> Record payment
                     </button>
-
-                    <button
-                        class="table-action"
-                        data-action="payment"
-                        data-id="${member.id}">
-                        Pay
-                    </button>
-
-                    <button
-                        class="table-action delete"
-                        data-action="delete"
-                        data-id="${member.id}">
-                        Delete
-                    </button>
-                </div>
-            </td>
-        </tr>
-    `).join("");
-}
-
-
-// ---------------------------------------------
-// SEARCH AND FILTERS
-// ---------------------------------------------
-
-$("memberSearch").addEventListener("input", renderMembers);
-$("statusFilter").addEventListener("change", renderMembers);
-$("planFilter").addEventListener("change", renderMembers);
-
-
-// ---------------------------------------------
-// OPEN ADD MEMBER MODAL
-// ---------------------------------------------
-
-function openMemberModal(member = null) {
-    $("memberForm").reset();
-
-    $("editMemberId").value = "";
-    $("memberStart").value = todayISO();
-
-    // Important: new members default to Pending.
-    $("memberPaid").value = "Pending";
-
-    if (member) {
-        $("modalTitle").textContent = "Edit member";
-        $("saveMemberBtn").textContent = "Update member";
-
-        $("editMemberId").value = member.id;
-        $("memberName").value = member.name;
-        $("memberPhone").value = member.phone;
-        $("memberPlan").value = member.plan;
-        $("memberAmount").value = member.amount;
-        $("memberStart").value = getMemberStart(member);
-        $("memberPaid").value = member.paid;
-
-    } else {
-        $("modalTitle").textContent = "Add new member";
-        $("saveMemberBtn").textContent = "Save member";
-    }
-
-    $("memberModal").classList.add("show");
-}
-
-
-function closeMemberModal() {
-    $("memberModal").classList.remove("show");
-}
-
-
-$("topAddMember").addEventListener("click", () => openMemberModal());
-$("membersAddBtn").addEventListener("click", () => openMemberModal());
-$("quickAddMember").addEventListener("click", () => openMemberModal());
-
-$("closeModal").addEventListener("click", closeMemberModal);
-$("cancelModal").addEventListener("click", closeMemberModal);
-
-$("memberModal").addEventListener("click", (event) => {
-    if (event.target === $("memberModal")) {
-        closeMemberModal();
-    }
-});
-
-
-// ---------------------------------------------
-// SAVE OR UPDATE MEMBER
-// ---------------------------------------------
-
-$("memberForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const memberId = $("editMemberId").value;
-
-    const memberData = {
-        name: $("memberName").value.trim(),
-        phone: $("memberPhone").value.trim(),
-        plan: $("memberPlan").value,
-        amount: Number($("memberAmount").value),
-        start_date: $("memberStart").value,
-        paid: $("memberPaid").value
-    };
-
-    if (!memberData.name || !memberData.phone || !memberData.start_date) {
-        showToast("Please fill in all required fields.", true);
-        return;
-    }
-
-    if (!Number.isFinite(memberData.amount) || memberData.amount < 0) {
-        showToast("Enter a valid membership fee.", true);
-        return;
-    }
-
-    try {
-        if (memberId) {
-            await api(`/api/members/${memberId}`, {
-                method: "PUT",
-                body: JSON.stringify(memberData)
-            });
-
-            showToast("Member updated successfully.");
-
-        } else {
-            await api("/api/members", {
-                method: "POST",
-                body: JSON.stringify(memberData)
-            });
-
-            showToast("Member added successfully.");
-        }
-
-        closeMemberModal();
-        await loadData();
-
-    } catch (error) {
-        showToast(error.message, true);
-    }
-});
-
-
-// ---------------------------------------------
-// MEMBER TABLE BUTTON ACTIONS
-// ---------------------------------------------
-
-$("membersTable").addEventListener("click", async (event) => {
-    const button = event.target.closest("button[data-action]");
-
-    if (!button) return;
-
-    const memberId = Number(button.dataset.id);
-    const action = button.dataset.action;
-
-    const member = members.find((item) => item.id === memberId);
-
-    if (!member) {
-        showToast("Member not found.", true);
-        return;
-    }
-
-    if (action === "edit") {
-        openMemberModal(member);
-    }
-
-    if (action === "delete") {
-        await deleteMember(memberId);
-    }
-
-    if (action === "payment") {
-        await recordPayment(memberId);
-    }
-});
-
-
-// ---------------------------------------------
-// DELETE MEMBER
-// ---------------------------------------------
-
-async function deleteMember(memberId) {
-    const confirmed = confirm(
-        "Are you sure you want to delete this member and their payment history?"
-    );
-
-    if (!confirmed) return;
-
-    try {
-        await api(`/api/members/${memberId}`, {
-            method: "DELETE"
-        });
-
-        showToast("Member deleted successfully.");
-        await loadData();
-
-    } catch (error) {
-        showToast(error.message, true);
-    }
-}
-
-
-// ---------------------------------------------
-// RECORD PAYMENT AND RENEW MEMBERSHIP
-// ---------------------------------------------
-
-async function recordPayment(memberId) {
-    const member = members.find((item) => item.id === memberId);
-
-    if (!member) return;
-
-    const confirmed = confirm(
-        `Record a payment of ${formatCurrency(member.amount)} for ${member.name} and renew their membership?`
-    );
-
-    if (!confirmed) return;
-
-    try {
-        await api("/api/payments", {
-            method: "POST",
-            body: JSON.stringify({
-                member_id: memberId
-            })
-        });
-
-        showToast("Payment recorded and membership renewed.");
-        await loadData();
-
-    } catch (error) {
-        showToast(error.message, true);
-    }
-}
-
-
-// ---------------------------------------------
-// PENDING FEES LIST
-// ---------------------------------------------
-
-function renderPendingMembers() {
-    const pendingMembers = members.filter(
-        (member) => member.paid === "Pending"
-    );
-
-    $("pendingListCount").textContent =
-        `${pendingMembers.length} pending`;
-
-    // The count card and the list use the same filtered data.
-    $("pendingCount").textContent = pendingMembers.length;
-
-    if (pendingMembers.length === 0) {
-        $("pendingMembersTable").innerHTML = `
+                </td>
+            </tr>
+        `).join("")
+        : `
             <tr>
                 <td colspan="6" class="empty-state">
-                    Great! There are no pending fees.
+                    No pending fees.
                 </td>
             </tr>
         `;
-        return;
-    }
 
-    $("pendingMembersTable").innerHTML = pendingMembers.map((member) => `
-        <tr>
-            <td>
-                <span class="member-name">${escapeHTML(member.name)}</span>
-                <span class="member-sub">BF-${member.id}</span>
-            </td>
+    $("#paymentsTable").innerHTML = payments.length
+        ? payments.map(payment => `
+            <tr>
+                <td>
+                    <div class="table-profile-cell">
+                        <div class="table-avatar">${safe((payment.member_name || "M").charAt(0).toUpperCase())}</div>
+                        <div>
+                            <strong>${safe(payment.member_name || "Deleted Member")}</strong>
+                            <span class="muted">ID: ${payment.member_id}</span>
+                        </div>
+                    </div>
+                </td>
 
-            <td>${escapeHTML(member.phone)}</td>
+                <td>${safe(payment.plan)}</td>
+                <td>${money(payment.amount)}</td>
+                <td>${prettyDate(payment.payment_date)}</td>
 
-            <td>${escapeHTML(member.plan)}</td>
-
-            <td>${formatCurrency(member.amount)}</td>
-
-            <td>${formatDate(getMemberStart(member))}</td>
-
-            <td>
-                <button
-                    class="table-action"
-                    data-pending-paid="${member.id}">
-                    Mark as Paid
-                </button>
-            </td>
-        </tr>
-    `).join("");
-}
-
-
-// Mark a pending member as paid without renewing their membership.
-$("pendingMembersTable").addEventListener("click", async (event) => {
-    const button = event.target.closest("[data-pending-paid]");
-
-    if (!button) return;
-
-    const memberId = Number(button.dataset.pendingPaid);
-    const member = members.find((item) => item.id === memberId);
-
-    if (!member) return;
-
-    const confirmed = confirm(
-        `Confirm that you have received ${formatCurrency(member.amount)} from ${member.name}?`
-    );
-
-    if (!confirmed) return;
-
-    try {
-        await api(`/api/members/${memberId}`, {
-            method: "PUT",
-            body: JSON.stringify({
-                name: member.name,
-                phone: member.phone,
-                plan: member.plan,
-                amount: member.amount,
-                start_date: getMemberStart(member),
-                paid: "Paid"
-            })
-        });
-
-        showToast("Fee marked as paid. Payment history updated.");
-        await loadData();
-
-    } catch (error) {
-        showToast(error.message, true);
-    }
-});
-
-
-// ---------------------------------------------
-// PAYMENTS PAGE
-// ---------------------------------------------
-
-function renderPayments() {
-    $("paymentRevenue").textContent = formatCurrency(
-        dashboardData.revenue || 0
-    );
-
-    $("transactionCount").textContent =
-        dashboardData.transactions || 0;
-
-    if (payments.length === 0) {
-        $("paymentsTable").innerHTML = `
+                <td>
+                    <span class="badge paid-badge">
+                        Paid
+                    </span>
+                </td>
+            </tr>
+        `).join("")
+        : `
             <tr>
                 <td colspan="5" class="empty-state">
                     No payments recorded yet.
                 </td>
             </tr>
         `;
+}
+
+// ------------------------------
+// REMINDER MEMBER DROPDOWN
+// ------------------------------
+
+function fillReminderSelect() {
+    const select = $("#reminderMember");
+
+    if (!select) return;
+
+    const previous = select.value;
+
+    const candidates = members.filter(member => {
+        return (
+            member.status === "Expiring" ||
+            member.status === "Expired"
+        );
+    });
+
+    select.innerHTML = `
+        <option value="">Select a member</option>
+    ` + candidates.map(member => `
+        <option value="${member.id}">
+            ${safe(member.name)} — ${safe(member.status)}
+        </option>
+    `).join("");
+
+    if (candidates.some(member => String(member.id) === previous)) {
+        select.value = previous;
+    }
+}
+
+// ------------------------------
+// ADD / EDIT MEMBER MODAL
+// ------------------------------
+
+function openModal(member = null) {
+    $("#memberForm").reset();
+
+    $("#editMemberId").value = member ? member.id : "";
+
+    $("#modalTitle").textContent = member
+        ? "Edit member"
+        : "Add new member";
+
+    $("#saveMemberBtn").textContent = member
+        ? "Update member"
+        : "Save member";
+
+    $("#memberName").value = member?.name || "";
+    $("#memberPhone").value = member?.phone || "";
+    $("#memberPlan").value = member?.plan || "Monthly";
+    $("#memberAmount").value = member?.amount ?? "";
+
+    const tzOffset = new Date().getTimezoneOffset() * 60000;
+    const localToday = new Date(Date.now() - tzOffset).toISOString().slice(0, 10);
+    $("#memberStart").value = member?.start_date || localToday;
+
+    $("#memberPaid").value = member?.paid || "Pending";
+    $("#memberModal").classList.add("show");
+}
+
+function closeModal() {
+    $("#memberModal").classList.remove("show");
+}
+
+// ------------------------------
+// SAVE MEMBER
+// ------------------------------
+
+async function saveMember(event) {
+    event.preventDefault();
+
+    const id = $("#editMemberId").value;
+
+    const data = {
+        name: $("#memberName").value.trim(),
+        phone: $("#memberPhone").value.trim(),
+        plan: $("#memberPlan").value,
+        amount: Number($("#memberAmount").value),
+        start_date: $("#memberStart").value,
+        paid: $("#memberPaid").value
+    };
+
+    try {
+        await api(
+            id ? `/api/members/${id}` : "/api/members",
+            {
+                method: id ? "PUT" : "POST",
+                body: JSON.stringify(data)
+            }
+        );
+
+        closeModal();
+        await loadData();
+
+        showToast(
+            id
+                ? "Member updated successfully."
+                : "Member added successfully."
+        );
+
+    } catch (error) {
+        showToast(error.message, "error");
+    }
+}
+
+// ------------------------------
+// DELETE MEMBER
+// ------------------------------
+
+async function deleteMember(id) {
+    const member = members.find(item => {
+        return String(item.id) === String(id);
+    });
+
+    if (!member) return;
+
+    const confirmed = confirm(
+        `Delete ${member.name} and their payment history?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await api(`/api/members/${id}`, {
+            method: "DELETE"
+        });
+
+        await loadData();
+        showToast("Member deleted successfully.");
+
+    } catch (error) {
+        showToast(error.message, "error");
+    }
+}
+
+// ------------------------------
+// RECORD PAYMENT
+// ------------------------------
+
+async function recordPayment(id) {
+    const member = members.find(item => {
+        return String(item.id) === String(id);
+    });
+
+    if (!member) return;
+
+    const confirmed = confirm(
+        `Confirm receipt of ${money(member.amount)} from ${member.name}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        const result = await api("/api/payments", {
+            method: "POST",
+            body: JSON.stringify({
+                member_id: Number(id)
+            })
+        });
+
+        await loadData();
+        showToast(
+            `Payment recorded. New expiry: ${prettyDate(result.new_expiry)}.`
+        );
+
+    } catch (error) {
+        showToast(error.message, "error");
+    }
+}
+
+// ------------------------------
+// EXPORT MEMBERS TO CSV
+// ------------------------------
+
+function exportCSV() {
+    if (!members.length) {
+        showToast("There are no members to export.", "error");
         return;
     }
 
-    $("paymentsTable").innerHTML = payments.map((payment) => `
-        <tr>
-            <td>
-                <span class="member-name">${escapeHTML(payment.member_name)}</span>
-                <span class="member-sub">BF-${payment.member_id}</span>
-            </td>
+    const rows = [
+        [
+            "ID",
+            "Name",
+            "Phone",
+            "Plan",
+            "Fee",
+            "Start date",
+            "Expiry date",
+            "Membership status",
+            "Payment status"
+        ],
 
-            <td>${escapeHTML(payment.plan)}</td>
-
-            <td>${formatCurrency(payment.amount)}</td>
-
-            <td>${formatDate(payment.payment_date)}</td>
-
-            <td>
-                <span class="payment-badge Paid">Paid</span>
-            </td>
-        </tr>
-    `).join("");
-}
-
-
-$("quickPayments").addEventListener("click", () => {
-    showPage("payments");
-});
-
-
-// ---------------------------------------------
-// EXPORT MEMBERS AS CSV
-// ---------------------------------------------
-
-function csvSafe(value) {
-    let text = String(value ?? "");
-
-    // Prevent spreadsheet formula injection.
-    if (/^[\s]*[=+\-@]/.test(text)) {
-        text = "'" + text;
-    }
-
-    return `"${text.replace(/"/g, '""')}"`;
-}
-
-
-function exportCSV() {
-    const headers = [
-        "Member ID",
-        "Name",
-        "Phone",
-        "Plan",
-        "Amount",
-        "Start Date",
-        "Expiry Date",
-        "Membership Status",
-        "Payment Status"
+        ...members.map(member => [
+            member.id,
+            member.name,
+            member.phone,
+            member.plan,
+            member.amount,
+            member.start_date,
+            member.expiry_date,
+            member.status,
+            member.paid
+        ])
     ];
 
-    const rows = members.map((member) => [
-        member.id,
-        member.name,
-        member.phone,
-        member.plan,
-        member.amount,
-        getMemberStart(member),
-        getMemberExpiry(member),
-        member.status,
-        member.paid
-    ]);
-
-    const csvContent = [
-        headers.map(csvSafe).join(","),
-        ...rows.map((row) => row.map(csvSafe).join(","))
-    ].join("\n");
+    const csv = rows.map(row => {
+        return row.map(value => {
+            return `"${String(value ?? "").replace(/"/g, '""')}"`;
+        }).join(",");
+    }).join("\r\n");
 
     const blob = new Blob(
-        ["\uFEFF" + csvContent],
-        { type: "text/csv;charset=utf-8;" }
+        ["\uFEFF" + csv],
+        { type: "text/csv;charset=utf-8" }
     );
 
     const url = URL.createObjectURL(blob);
@@ -779,114 +607,234 @@ function exportCSV() {
 
     link.href = url;
     link.download = "barbarik-fitness-members.csv";
+    document.body.appendChild(link);
     link.click();
+    link.remove();
 
     URL.revokeObjectURL(url);
-
-    showToast("Member CSV exported.");
+    showToast("CSV exported successfully.");
 }
 
+// ------------------------------
+// WHATSAPP REMINDER PREVIEW & REDIRECT
+// ------------------------------
 
-$("exportMembers").addEventListener("click", exportCSV);
+function buildReminderText(member) {
+    const membershipMessage =
+        member.status === "Expired"
+            ? "expired"
+            : "is expiring";
 
+    return `Dear ${member.name},
 
-// ---------------------------------------------
-// REMINDER PREVIEW
-// ---------------------------------------------
+This is a friendly reminder that your ${member.plan} gym membership ${membershipMessage} on ${prettyDate(member.expiry_date)}.
 
-function updateReminderPreview() {
-    const expiringMember = members.find(
-        (member) => member.status === "Expiring"
-    );
+To continue enjoying uninterrupted access to all our facilities and services, please renew your membership (Fee: ${money(member.amount)}) at your earliest convenience.
 
-    if (!expiringMember) {
-        $("reminderPreview").textContent =
-            "No expiring memberships at the moment.";
+For renewal assistance, kindly contact us or visit the gym.
+
+Thank you for being a valued member of BARBARIK FITNESS! 💪`;
+}
+
+function previewReminder() {
+    if (!$("#reminderSwitch")?.checked) {
+        $("#reminderPreview").textContent =
+            "Reminder preview is currently paused. Enable the switch above to preview messages.";
         return;
     }
 
-    $("reminderPreview").textContent =
-        `Hello ${expiringMember.name},\n\n` +
-        `Your Barbarik Fitness membership is expiring on ` +
-        `${formatDate(getMemberExpiry(expiringMember))}.\n\n` +
-        `Please renew your membership to continue training with us.\n\n` +
-        `— Barbarik Fitness`;
+    const member = members.find(item => {
+        return String(item.id) === $("#reminderMember").value;
+    });
+
+    if (!member) {
+        $("#reminderPreview").textContent =
+            "Select an expiring or expired member first.";
+        return;
+    }
+
+    $("#reminderPreview").textContent = buildReminderText(member);
 }
 
+function handleWhatsAppRedirect() {
+    if (!$("#reminderSwitch")?.checked) {
+        showToast("Enable the reminder switch first.", "error");
+        return;
+    }
 
-// ---------------------------------------------
-// DAILY REPORT
-// ---------------------------------------------
+    const memberId = $("#reminderMember").value;
+    if (!memberId) {
+        showToast("Please select a member first.", "error");
+        return;
+    }
+
+    const member = members.find(item => String(item.id) === String(memberId));
+    if (!member) {
+        showToast("Member data not found.", "error");
+        return;
+    }
+
+    const messageText = buildReminderText(member);
+    $("#reminderPreview").textContent = messageText;
+
+    let rawPhone = String(member.phone).replace(/\D/g, "");
+    if (rawPhone.length === 10) {
+        rawPhone = "91" + rawPhone;
+    }
+
+    if (rawPhone.length < 10) {
+        showToast("Invalid phone number format.", "error");
+        return;
+    }
+
+    const encodedText = encodeURIComponent(messageText);
+    const whatsappUrl = `https://wa.me/${rawPhone}?text=${encodedText}`;
+
+    showToast(`Opening WhatsApp for ${member.name}...`);
+    window.open(whatsappUrl, "_blank");
+}
+
+// ------------------------------
+// DAILY OWNER REPORT
+// ------------------------------
 
 function generateReport() {
-    const pending = members.filter(
-        (member) => member.paid === "Pending"
-    ).length;
+    const count = status => {
+        return members.filter(member => {
+            return member.status === status;
+        }).length;
+    };
 
-    const active = members.filter(
-        (member) => member.status === "Active"
-    ).length;
+    const pending = members.filter(member => {
+        return member.paid === "Pending";
+    }).length;
 
-    const expiring = members.filter(
-        (member) => member.status === "Expiring"
-    ).length;
+    $("#reportOutput").textContent =
+`BARBARIK FITNESS — DAILY OWNER REPORT
 
-    const expired = members.filter(
-        (member) => member.status === "Expired"
-    ).length;
+Date: ${new Date().toLocaleDateString("en-IN")}
 
-    const report = [
-        "BARBARIK FITNESS - DAILY REPORT",
-        "--------------------------------",
-        `Date: ${formatDate(todayISO())}`,
-        "",
-        `Total members: ${members.length}`,
-        `Active memberships: ${active}`,
-        `Expiring memberships: ${expiring}`,
-        `Expired memberships: ${expired}`,
-        "",
-        `Pending fee members: ${pending}`,
-        `Total recorded revenue: ${formatCurrency(dashboardData.revenue)}`,
-        `Total transactions: ${dashboardData.transactions || 0}`,
-        "",
-        "Report generated successfully."
-    ].join("\n");
-
-    $("reportOutput").textContent = report;
-
-    showToast("Report generated successfully.");
+Total members: ${members.length}
+Active memberships: ${count("Active")}
+Expiring within 2 days: ${count("Expiring")}
+Expired memberships: ${count("Expired")}
+Pending payments: ${pending}
+Recorded revenue: ${money(dashboardData.revenue)}`;
 }
 
+// ------------------------------
+// EVENT LISTENERS
+// ------------------------------
 
-$("generateReport").addEventListener("click", generateReport);
+document.addEventListener("DOMContentLoaded", () => {
 
+    // Today's date
+    $("#todayDate").textContent = new Date().toLocaleDateString(
+        "en-IN",
+        {
+            weekday: "short",
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        }
+    );
 
-// ---------------------------------------------
-// AUTOMATION SWITCH
-// ---------------------------------------------
+    // Sidebar navigation
+    $$(".nav-link").forEach(button => {
+        button.addEventListener("click", () => {
+            navigate(button.dataset.page);
+        });
+    });
 
-$("reminderSwitch").addEventListener("change", (event) => {
-    if (event.target.checked) {
-        showToast("Reminder preview enabled (prototype only).");
-    } else {
-        showToast("Reminder preview disabled.");
-    }
+    // Dashboard quick navigation
+    $$("[data-goto]").forEach(button => {
+        button.addEventListener("click", () => {
+            navigate(button.dataset.goto);
+        });
+    });
+
+    // Add member buttons
+    [
+        "topAddMember",
+        "quickAddMember"
+    ].forEach(id => {
+        $("#" + id)?.addEventListener("click", () => {
+            openModal();
+        });
+    });
+
+    // Open payments page
+    $("#quickPayments").addEventListener("click", () => {
+        navigate("payments");
+    });
+
+    // Modal controls
+    $("#closeModal").addEventListener("click", closeModal);
+    $("#cancelModal").addEventListener("click", closeModal);
+    $("#memberModal").addEventListener("click", event => {
+        if (event.target.id === "memberModal") {
+            closeModal();
+        }
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+            closeModal();
+        }
+    });
+
+    // Member form
+    $("#memberForm").addEventListener("submit", saveMember);
+
+    // Member search and filters
+    $("#memberSearch").addEventListener("input", renderMembers);
+    $("#statusFilter").addEventListener("change", renderMembers);
+    $("#planFilter").addEventListener("change", renderMembers);
+
+    // Export
+    $("#exportMembers").addEventListener("click", exportCSV);
+
+    // Automation buttons
+    $("#previewReminder").addEventListener("click", previewReminder);
+    $("#sendWhatsAppBtn").addEventListener("click", handleWhatsAppRedirect);
+    $("#generateReport").addEventListener("click", generateReport);
+
+    // Edit and delete buttons
+    $("#membersTable").addEventListener("click", event => {
+        const editButton = event.target.closest("[data-edit]");
+        const deleteButton = event.target.closest("[data-delete]");
+
+        if (editButton) {
+            const member = members.find(item => {
+                return String(item.id) === editButton.dataset.edit;
+            });
+
+            if (member) openModal(member);
+        }
+
+        if (deleteButton) {
+            deleteMember(deleteButton.dataset.delete);
+        }
+    });
+
+    // Record payment buttons
+    $("#pendingMembersTable").addEventListener("click", event => {
+        const payButton = event.target.closest("[data-pay]");
+
+        if (payButton) {
+            recordPayment(payButton.dataset.pay);
+        }
+    });
+
+    // Reminder preview switch
+    $("#reminderSwitch").addEventListener("change", event => {
+        showToast(
+            event.target.checked
+                ? "Reminder preview enabled."
+                : "Reminder preview paused."
+        );
+    });
+
+    // Load the website data
+    loadData();
 });
-
-
-// ---------------------------------------------
-// INITIAL PAGE SETUP
-// ---------------------------------------------
-
-$("todayDate").textContent = new Date().toLocaleDateString(
-    "en-IN",
-    {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-    }
-);
-
-$("memberStart").value = todayISO();
-
-loadData();

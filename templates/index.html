@@ -5,20 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Barbarik Fitness | Gym Management</title>
 
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
+
 <body>
 
 <div class="app-shell">
 
     <!-- SIDEBAR -->
     <aside class="sidebar">
+
         <div class="brand">
-            <div class="brand-mark">B</div>
+            <div class="brand-icon">
+                <i class="fa-solid fa-bolt"></i>
+            </div>
+
             <div>
                 <h2>BARBARIK</h2>
                 <span>FITNESS</span>
@@ -27,134 +34,187 @@
 
         <div class="sidebar-label">MAIN MENU</div>
 
-        <nav class="navigation">
-            <button class="nav-link active" data-page="dashboard">
-                <span>▦</span> Dashboard
+        <nav class="sidebar-nav">
+            <button type="button" class="nav-link active" data-page="dashboard">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
             </button>
 
-            <button class="nav-link" data-page="members">
-                <span>♙</span> Members
+            <button type="button" class="nav-link" data-page="members">
+                <i class="fa-solid fa-users"></i>
+                <span>Members</span>
             </button>
 
-            <button class="nav-link" data-page="payments">
-                <span>₹</span> Payments
+            <button type="button" class="nav-link" data-page="payments">
+                <i class="fa-solid fa-wallet"></i>
+                <span>Payments</span>
             </button>
 
-            <button class="nav-link" data-page="automation">
-                <span>⚙</span> Automation
+            <button type="button" class="nav-link" data-page="automation">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Automation</span>
             </button>
         </nav>
 
         <div class="sidebar-bottom">
-            <div class="sidebar-status">
-                <span class="online-dot"></span>
-                Python Connected
+            <div class="sidebar-profile">
+                <div class="profile-avatar">A</div>
+                <div class="profile-info">
+                    <strong>Administrator</strong>
+                    <span>Gym Owner</span>
+                </div>
             </div>
-            <p>Strength. Discipline.<br>Transformation.</p>
+
+            <a href="{{ url_for('logout') }}" class="logout-link">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                Logout
+            </a>
         </div>
+
     </aside>
 
 
-    <!-- MAIN CONTENT -->
     <main class="main-content">
 
         <header class="topbar">
             <div>
-                <p class="eyebrow">BARBARIK FITNESS MANAGEMENT</p>
-                <h1 id="pageHeading">Dashboard</h1>
+                <p class="topbar-greeting">Welcome back, Admin</p>
+                <h1 id="pageTitle">Dashboard</h1>
             </div>
 
-            <div class="topbar-right">
-                <div class="today-date" id="todayDate"></div>
-                <button class="primary-btn" id="topAddMember">
-                    + Add Member
+            <div class="topbar-actions">
+                <span class="today-date" id="todayDate"></span>
+
+                <button type="button" class="primary-btn" id="topAddMember">
+                    <i class="fa-solid fa-plus"></i>
+                    Add member
                 </button>
             </div>
         </header>
 
 
         <!-- DASHBOARD PAGE -->
-        <section class="page active" id="dashboardPage">
+        <section class="page-section active" id="dashboardPage">
 
-            <div class="welcome-panel">
+            <div class="section-heading">
                 <div>
-                    <p class="eyebrow">YOUR GYM AT A GLANCE</p>
-                    <h2>Build a stronger business.</h2>
-                    <p>Manage members, track fees and monitor memberships in one place.</p>
+                    <h2>Gym overview</h2>
+                    <p>Here's what's happening at your gym today.</p>
                 </div>
                 <div class="welcome-symbol">BF</div>
             </div>
 
             <div class="stats-grid">
 
-                <div class="stat-card">
+                <article class="stat-card">
                     <div class="stat-top">
-                        <span>Total Members</span>
-                        <span class="stat-icon blue">♙</span>
+                        <span>Total members</span>
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
                     </div>
-                    <h2 id="totalMembers">0</h2>
+                    <h3 id="totalMembers">0</h3>
                     <p>Registered members</p>
-                </div>
+                </article>
 
-                <div class="stat-card">
+                <article class="stat-card">
                     <div class="stat-top">
-                        <span>Active Members</span>
-                        <span class="stat-icon green">✓</span>
+                        <span>Active memberships</span>
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
                     </div>
-                    <h2 id="activeMembers">0</h2>
-                    <p>Currently active memberships</p>
-                </div>
+                    <h3 id="activeMembers">0</h3>
+                    <p>Currently active</p>
+                </article>
 
-                <div class="stat-card">
+                <article class="stat-card">
                     <div class="stat-top">
-                        <span>Expiring Soon</span>
-                        <span class="stat-icon orange">◷</span>
+                        <span>Expiring soon</span>
+                        <div class="stat-icon orange">
+                            <i class="fa-solid fa-clock"></i>
+                        </div>
                     </div>
-                    <h2 id="expiringMembers">0</h2>
-                    <p>Expires within 2 days</p>
-                </div>
+                    <h3 id="expiringMembers">0</h3>
+                    <p>Within the next 2 days</p>
+                </article>
 
-                <div class="stat-card">
+                <article class="stat-card">
                     <div class="stat-top">
-                        <span>Total Revenue</span>
-                        <span class="stat-icon purple">₹</span>
+                        <span>Expired memberships</span>
+                        <div class="stat-icon red">
+                            <i class="fa-solid fa-calendar-xmark"></i>
+                        </div>
                     </div>
-                    <h2 id="totalRevenue">₹0</h2>
+                    <h3 id="expiredMembers">0</h3>
+                    <p>Need renewal</p>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Pending payments</span>
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-hourglass-half"></i>
+                        </div>
+                    </div>
+                    <h3 id="pendingPayments">0</h3>
+                    <p>Awaiting collection</p>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Total revenue</span>
+                        <div class="stat-icon cyan">
+                            <i class="fa-solid fa-indian-rupee-sign"></i>
+                        </div>
+                    </div>
+                    <h3 id="totalRevenue">₹0</h3>
                     <p>Recorded payments</p>
-                </div>
+                </article>
 
             </div>
 
 
-            <div class="dashboard-grid">
+            <div class="content-grid">
 
                 <div class="panel">
                     <div class="panel-heading">
                         <div>
-                            <p class="eyebrow">MEMBERSHIP OVERVIEW</p>
-                            <h3>Membership status</h3>
+                            <h3>Quick actions</h3>
+                            <p>Manage your gym efficiently.</p>
                         </div>
                     </div>
 
-                    <div class="status-overview">
-                        <div class="status-line">
-                            <span><i class="legend-dot active-dot"></i> Active</span>
-                            <strong id="activeOverview">0</strong>
-                        </div>
-                        <div class="status-line">
-                            <span><i class="legend-dot expiring-dot"></i> Expiring</span>
-                            <strong id="expiringOverview">0</strong>
-                        </div>
-                        <div class="status-line">
-                            <span><i class="legend-dot expired-dot"></i> Expired</span>
-                            <strong id="expiredOverview">0</strong>
-                        </div>
-                    </div>
+                    <div class="quick-actions">
+                        <button type="button" class="quick-action-card" id="quickAddMember">
+                            <span class="quick-action-icon blue">
+                                <i class="fa-solid fa-user-plus"></i>
+                            </span>
+                            <div>
+                                <strong>Add a member</strong>
+                                <small>Register a new gym member</small>
+                            </div>
+                        </button>
 
-                    <div class="progress-track">
-                        <div class="progress-segment active-segment" id="activeBar"></div>
-                        <div class="progress-segment expiring-segment" id="expiringBar"></div>
-                        <div class="progress-segment expired-segment" id="expiredBar"></div>
+                        <button type="button" class="quick-action-card" id="quickPayments">
+                            <span class="quick-action-icon green">
+                                <i class="fa-solid fa-money-bill-transfer"></i>
+                            </span>
+                            <div>
+                                <strong>Manage payments</strong>
+                                <small>Review pending membership fees</small>
+                            </div>
+                        </button>
+
+                        <button type="button" class="quick-action-card" data-goto="automation">
+                            <span class="quick-action-icon purple">
+                                <i class="fa-solid fa-bell"></i>
+                            </span>
+                            <div>
+                                <strong>Reminders</strong>
+                                <small>Preview and send membership reminders</small>
+                            </div>
+                        </button>
                     </div>
                     <p class="muted small-text">Membership status is calculated using each member's expiry date.</p>
                 </div>
@@ -163,59 +223,56 @@
                 <div class="panel">
                     <div class="panel-heading">
                         <div>
-                            <p class="eyebrow">QUICK ACTION</p>
-                            <h3>Manage your gym</h3>
+                            <h3>Membership snapshot</h3>
+                            <p>Current membership status.</p>
                         </div>
                     </div>
 
-                    <button class="quick-action" id="quickAddMember">
-                        <span class="quick-icon">＋</span>
-                        <span>
-                            <strong>Add a member</strong>
-                            <small>Register a new gym member</small>
-                        </span>
-                        <b>→</b>
-                    </button>
+                    <div class="snapshot-list">
+                        <div class="snapshot-row">
+                            <span><i class="snapshot-dot green-dot"></i> Active</span>
+                            <strong id="snapshotActive">0</strong>
+                        </div>
 
-                    <button class="quick-action" id="quickPayments">
-                        <span class="quick-icon">₹</span>
-                        <span>
-                            <strong>View payments</strong>
-                            <small>Check transactions and pending fees</small>
-                        </span>
-                        <b>→</b>
-                    </button>
-                </div>
+                        <div class="snapshot-row">
+                            <span><i class="snapshot-dot orange-dot"></i> Expiring</span>
+                            <strong id="snapshotExpiring">0</strong>
+                        </div>
 
-            </div>
-
-
-            <div class="panel table-panel">
-                <div class="panel-heading">
-                    <div>
-                        <p class="eyebrow">LATEST REGISTRATIONS</p>
-                        <h3>Recent members</h3>
+                        <div class="snapshot-row">
+                            <span><i class="snapshot-dot red-dot"></i> Expired</span>
+                            <strong id="snapshotExpired">0</strong>
+                        </div>
                     </div>
-                    <button class="text-btn" data-goto="members">View all →</button>
+                    <button type="button" class="text-btn" data-goto="members">View all →</button>
                 </div>
 
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Member</th>
-                                <th>Plan</th>
-                                <th>Start date</th>
-                                <th>Membership</th>
-                                <th>Payment</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recentMembers">
-                            <tr>
-                                <td colspan="5" class="empty-state">No members added yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="panel full-width">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Recent members</h3>
+                            <p>Latest registered gym members.</p>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="recent-table">
+                            <thead>
+                                <tr>
+                                    <th>Member</th>
+                                    <th>Plan</th>
+                                    <th>Start date</th>
+                                    <th>Membership</th>
+                                    <th>Payment</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentMembers">
+                                <tr>
+                                    <td colspan="5" class="empty-state">No members added yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -223,33 +280,29 @@
 
 
         <!-- MEMBERS PAGE -->
-        <section class="page" id="membersPage">
+        <section class="page-section" id="membersPage">
 
-            <div class="stats-grid compact-stats">
-                <div class="stat-card">
-                    <span class="muted">Total Members</span>
-                    <h2 id="membersTotal">0</h2>
-                </div>
-                <div class="stat-card">
-                    <span class="muted">Active</span>
-                    <h2 id="membersActive">0</h2>
-                </div>
-                <div class="stat-card">
-                    <span class="muted">Expired</span>
-                    <h2 id="membersExpired">0</h2>
+            <div class="section-heading">
+                <div>
+                    <h2>Member management</h2>
+                    <p>View, add, edit and manage gym members.</p>
                 </div>
             </div>
 
-            <div class="panel table-panel">
-                <div class="panel-heading members-toolbar">
-                    <div>
-                        <p class="eyebrow">MEMBER DIRECTORY</p>
-                        <h3>All members</h3>
+            <div class="panel">
+
+                <div class="table-toolbar">
+
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input
+                            type="text"
+                            id="memberSearch"
+                            placeholder="Search by name, phone or ID..."
+                        >
                     </div>
 
-                    <div class="toolbar-actions">
-                        <input type="search" id="memberSearch" placeholder="Search members...">
-
+                    <div class="toolbar-filters">
                         <select id="statusFilter">
                             <option value="All">All statuses</option>
                             <option value="Active">Active</option>
@@ -264,9 +317,17 @@
                             <option value="Yearly">Yearly</option>
                         </select>
 
-                        <button class="secondary-btn" id="exportMembers">Export CSV</button>
-                        <button class="primary-btn" id="membersAddBtn">+ Add Member</button>
+                        <button type="button" class="secondary-btn" id="exportMembers">
+                            <i class="fa-solid fa-download"></i>
+                            Export CSV
+                        </button>
                     </div>
+
+                </div>
+
+                <div class="table-info">
+                    <span>All members</span>
+                    <span id="memberCountLabel">0 members</span>
                 </div>
 
                 <div class="table-wrap">
@@ -278,66 +339,83 @@
                                 <th>Plan</th>
                                 <th>Fee</th>
                                 <th>Expiry date</th>
-                                <th>Membership</th>
+                                <th>Status</th>
                                 <th>Payment</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
+
                         <tbody id="membersTable">
                             <tr>
-                                <td colspan="8" class="empty-state">Loading members...</td>
+                                <td colspan="8" class="empty-state">
+                                    Loading members...
+                                </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <p class="table-footnote" id="memberCountLabel">0 members</p>
+
             </div>
 
         </section>
 
 
         <!-- PAYMENTS PAGE -->
-        <section class="page" id="paymentsPage">
+        <section class="page-section" id="paymentsPage">
 
-            <div class="stats-grid">
-
-                <div class="stat-card">
-                    <div class="stat-top">
-                        <span>Total Revenue</span>
-                        <span class="stat-icon purple">₹</span>
-                    </div>
-                    <h2 id="paymentRevenue">₹0</h2>
-                    <p>All recorded transactions</p>
+            <div class="section-heading">
+                <div>
+                    <h2>Payments</h2>
+                    <p>Track collected fees and pending payments.</p>
                 </div>
+            </div>
 
-                <div class="stat-card">
+            <div class="stats-grid payment-stats">
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Recorded revenue</span>
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-indian-rupee-sign"></i>
+                        </div>
+                    </div>
+                    <h3 id="paymentRevenue">₹0</h3>
+                    <p>Total collected payments</p>
+                </article>
+
+                <article class="stat-card">
                     <div class="stat-top">
                         <span>Transactions</span>
-                        <span class="stat-icon blue">↗</span>
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
                     </div>
-                    <h2 id="transactionCount">0</h2>
-                    <p>Successful payment records</p>
-                </div>
+                    <h3 id="transactionCount">0</h3>
+                    <p>Payment records</p>
+                </article>
 
-                <div class="stat-card pending-stat">
+                <article class="stat-card">
                     <div class="stat-top">
-                        <span>Pending Payments</span>
-                        <span class="stat-icon red">!</span>
+                        <span>Pending members</span>
+                        <div class="stat-icon orange">
+                            <i class="fa-solid fa-hourglass-half"></i>
+                        </div>
                     </div>
-                    <h2 id="pendingCount">0</h2>
-                    <p>Members whose fees are not paid</p>
-                </div>
+                    <h3 id="pendingCount">0</h3>
+                    <p>Fees awaiting collection</p>
+                </article>
 
             </div>
 
 
-            <div class="panel table-panel pending-panel">
+            <div class="panel">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">FEES TO COLLECT</p>
-                        <h3>Pending fee members</h3>
+                        <h3>Pending payments</h3>
+                        <p>Record a payment when a member pays their fee.</p>
                     </div>
-                    <span class="count-chip" id="pendingListCount">0 pending</span>
+
+                    <span class="count-label" id="pendingListCount">0 pending</span>
                 </div>
 
                 <div class="table-wrap">
@@ -347,14 +425,17 @@
                                 <th>Member</th>
                                 <th>Phone</th>
                                 <th>Plan</th>
-                                <th>Fee due</th>
+                                <th>Amount</th>
                                 <th>Start date</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
+
                         <tbody id="pendingMembersTable">
                             <tr>
-                                <td colspan="6" class="empty-state">No pending fees.</td>
+                                <td colspan="6" class="empty-state">
+                                    Loading payments...
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -362,11 +443,11 @@
             </div>
 
 
-            <div class="panel table-panel">
+            <div class="panel spaced-panel">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">PAYMENT RECORDS</p>
-                        <h3>Transaction history</h3>
+                        <h3>Payment history</h3>
+                        <p>Previously recorded transactions.</p>
                     </div>
                 </div>
 
@@ -381,9 +462,12 @@
                                 <th>Status</th>
                             </tr>
                         </thead>
+
                         <tbody id="paymentsTable">
                             <tr>
-                                <td colspan="5" class="empty-state">No payments recorded yet.</td>
+                                <td colspan="5" class="empty-state">
+                                    Loading history...
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -394,88 +478,140 @@
 
 
         <!-- AUTOMATION PAGE -->
-        <section class="page" id="automationPage">
+        <section class="page-section" id="automationPage">
 
-            <div class="welcome-panel automation-welcome">
+            <div class="section-heading">
                 <div>
-                    <p class="eyebrow">SMART GYM TOOLS</p>
-                    <h2>Less manual work. More control.</h2>
-                    <p>Preview reminders and generate a simple gym activity report.</p>
+                    <h2>Automation centre</h2>
+                    <p>Manage WhatsApp renewal reminders and daily owner reports.</p>
                 </div>
-                <div class="welcome-symbol">⚙</div>
             </div>
 
             <div class="automation-grid">
 
                 <div class="panel automation-card">
-                    <p class="eyebrow">MEMBERSHIP REMINDERS</p>
-                    <h3>Expiry reminder preview</h3>
-                    <p class="muted">See a sample reminder for a member whose membership is expiring.</p>
-
-                    <div class="reminder-preview" id="reminderPreview">
-                        No expiring members at the moment.
+                    <div class="automation-icon purple">
+                        <i class="fa-brands fa-whatsapp"></i>
                     </div>
 
-                    <div class="switch-row">
-                        <span>
-                            <strong>Reminder automation</strong>
-                            <small>Prototype toggle only</small>
-                        </span>
-                        <label class="switch">
-                            <input type="checkbox" id="reminderSwitch">
-                            <span class="switch-slider"></span>
-                        </label>
+                    <h3>WhatsApp renewal reminders</h3>
+
+                    <p>
+                        Preview and send a personalized renewal reminder to members
+                        whose memberships are expiring or have expired.
+                    </p>
+
+                    <label class="switch-row">
+                        <span>Enable reminder preview</span>
+                        <input type="checkbox" id="reminderSwitch" checked>
+                    </label>
+
+                    <div class="form-group">
+                        <label for="reminderMember">Select member</label>
+                        <select id="reminderMember">
+                            <option value="">Select a member</option>
+                        </select>
                     </div>
+
+                    <div class="automation-btn-group">
+                        <button type="button" class="primary-btn" id="previewReminder">
+                            <i class="fa-regular fa-message"></i>
+                            Preview
+                        </button>
+
+                        <button type="button" class="primary-btn whatsapp-btn" id="sendWhatsAppBtn">
+                            <i class="fa-brands fa-whatsapp"></i>
+                            Send WhatsApp
+                        </button>
+                    </div>
+
+                    <div class="message-preview" id="reminderPreview">
+                        Your reminder message will appear here.
+                    </div>
+
+                    <p class="prototype-note whatsapp-note">
+                        Clicking "Send WhatsApp" opens WhatsApp Web or the WhatsApp app with the pre-filled message.
+                    </p>
                 </div>
 
 
                 <div class="panel automation-card">
-                    <p class="eyebrow">GYM ACTIVITY</p>
-                    <h3>Daily report</h3>
-                    <p class="muted">Generate a quick summary of members, fees and revenue.</p>
+                    <div class="automation-icon blue">
+                        <i class="fa-solid fa-file-lines"></i>
+                    </div>
 
-                    <button class="primary-btn full-btn" id="generateReport">
+                    <h3>Daily owner report</h3>
+
+                    <p>
+                        Generate a summary of active memberships, expiring plans,
+                        expired memberships and pending payments.
+                    </p>
+
+                    <button type="button" class="primary-btn full-btn" id="generateReport">
+                        <i class="fa-solid fa-file-circle-check"></i>
                         Generate report
                     </button>
 
-                    <pre class="report-output" id="reportOutput">Your report will appear here.</pre>
+                    <pre class="message-preview report-preview" id="reportOutput">Your daily report will appear here.</pre>
+
+                    <p class="prototype-note">
+                        This report is generated dynamically from your live gym database.
+                    </p>
                 </div>
 
             </div>
 
-            <p class="muted small-text automation-note">
-                Note: These automation controls are a frontend prototype. They do not send real WhatsApp or SMS messages.
-            </p>
-
         </section>
 
     </main>
+
 </div>
 
 
 <!-- ADD / EDIT MEMBER MODAL -->
 <div class="modal-overlay" id="memberModal">
-    <div class="modal">
 
-        <div class="modal-heading">
+    <div class="modal-card">
+
+        <div class="modal-header">
             <div>
-                <p class="eyebrow">MEMBER DETAILS</p>
+                <p class="eyebrow">MEMBER MANAGEMENT</p>
                 <h2 id="modalTitle">Add new member</h2>
             </div>
-            <button class="close-btn" id="closeModal" type="button">×</button>
+
+            <button type="button" class="icon-btn" id="closeModal" aria-label="Close modal">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
 
+
         <form id="memberForm">
+
             <input type="hidden" id="editMemberId">
 
-            <label for="memberName">Full name</label>
-            <input type="text" id="memberName" placeholder="Enter member name" required>
+            <div class="form-grid">
 
-            <label for="memberPhone">Phone number</label>
-            <input type="tel" id="memberPhone" placeholder="Enter phone number" required>
+                <div class="form-group full-width">
+                    <label for="memberName">Full name</label>
+                    <input
+                        type="text"
+                        id="memberName"
+                        placeholder="Enter member name"
+                        required
+                    >
+                </div>
 
-            <div class="form-row">
-                <div>
+                <div class="form-group full-width">
+                    <label for="memberPhone">Phone number</label>
+                    <input
+                        type="tel"
+                        id="memberPhone"
+                        placeholder="Enter 10-digit phone number"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
                     <label for="memberPlan">Membership plan</label>
                     <select id="memberPlan" required>
                         <option value="Monthly">Monthly</option>
@@ -484,32 +620,51 @@
                     </select>
                 </div>
 
-                <div>
-                    <label for="memberAmount">Fee (₹)</label>
-                    <input type="number" id="memberAmount" min="0" step="0.01" placeholder="e.g. 1000" required>
+                <div class="form-group">
+                    <label for="memberAmount">Membership fee (₹)</label>
+                    <input
+                        type="number"
+                        id="memberAmount"
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 1500"
+                        required
+                    >
                 </div>
+
+                <div class="form-group">
+                    <label for="memberStart">Start date</label>
+                    <input type="date" id="memberStart" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="memberPaid">Payment status</label>
+                    <select id="memberPaid" required>
+                        <option value="Pending">Pending</option>
+                        <option value="Paid">Paid</option>
+                    </select>
+                </div>
+
             </div>
 
-            <label for="memberStart">Membership start date</label>
-            <input type="date" id="memberStart" required>
-
-            <label for="memberPaid">Payment status</label>
-            <select id="memberPaid" required>
-                <option value="Pending" selected>Pending</option>
-                <option value="Paid">Paid</option>
-            </select>
-
-            <p class="form-hint">
+            <p class="form-hint muted small-text">
                 New members are marked Pending by default. Select Paid only after receiving the fee.
             </p>
 
             <div class="modal-actions">
-                <button type="button" class="secondary-btn" id="cancelModal">Cancel</button>
-                <button type="submit" class="primary-btn" id="saveMemberBtn">Save member</button>
+                <button type="button" class="secondary-btn" id="cancelModal">
+                    Cancel
+                </button>
+
+                <button type="submit" class="primary-btn" id="saveMemberBtn">
+                    Save member
+                </button>
             </div>
+
         </form>
 
     </div>
+
 </div>
 
 
@@ -517,5 +672,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="{{ url_for('static', filename='script.js') }}"></script>
+
 </body>
 </html>
